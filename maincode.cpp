@@ -1,0 +1,94 @@
+#include <DHT.h>
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+#define SOIL_PIN A0
+#define DHT_PIN 2
+#define DHT_TYPE DHT11
+#define RELAY_PIN 7
+
+DHT dht(DHT_PIN, DHT_TYPE);
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Adjust after checking soil sensor readings
+int dryThreshold = 650;
+int wetThreshold = 500;
+
+// Most relay modules are active LOW
+const int RELAY_ON = LOW;
+const int RELAY_OFF = HIGH;
+
+bool pumpState = false;
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, RELAY_OFF);
+
+  dht.begin();
+
+  lcd.init();
+  lcd.backlight();
+
+  lcd.setCursor(0, 0);
+  lcd.print("Smart Irrigation");
+  lcd.setCursor(0, 1);
+  lcd.print("System Starting");
+  delay(2000);
+}
+
+void loop() {
+  int soilValue = analogRead(SOIL_PIN);
+
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+
+  // Pump control
+  if (soilValue >= dryThreshold) {
+    pumpState = true;
+  }
+
+  if (soilValue <= wetThreshold) {
+    pumpState = false;
+  }
+
+  digitalWrite(
+    RELAY_PIN,
+    pumpState ? RELAY_ON : RELAY_OFF
+  );
+
+  // Serial Monitor
+  Serial.print("Soil: ");
+  Serial.print(soilValue);
+
+  Serial.print(" | Temp: ");
+  Serial.print(temperature);
+
+  Serial.print(" C | Humidity: ");
+  Serial.print(humidity);
+
+  Serial.print(" % | Pump: ");
+  Serial.println(pumpState ? "ON" : "OFF");
+
+  // LCD Display
+  lcd.clear();
+
+  lcd.setCursor(0, 0);
+  lcd.print("Soil:");
+  lcd.print(soilValue);
+
+  lcd.setCursor(0, 1);
+
+  if (isnan(temperature) || isnan(humidity)) {
+    lcd.print("DHT11 Error");
+  } else {
+    lcd.print("T:");
+    lcd.print(temperature, 0);
+    lcd.print("C H:");
+    lcd.print(humidity, 0);
+    lcd.print("%");
+  }
+
+  delay(2000);
+}
